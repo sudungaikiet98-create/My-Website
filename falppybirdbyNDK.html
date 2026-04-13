@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>DEV by NGUYEN DUY KIET – Flappy Bird Game</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Comic Sans MS', cursive, sans-serif;
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      overflow: hidden;
+    }
+    header {
+      background-color: #0288d1;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    #score {
+      position: absolute;
+      top: 60px;
+      left: 20px;
+      font-size: 24px;
+      color: #fff;
+      font-weight: bold;
+      text-shadow: 2px 2px 4px #000;
+      z-index: 2;
+    }
+    #instructions {
+      position: absolute;
+      top: 80px;
+      right: 20px; /* chuyển sang góc phải */
+      background: rgba(255,255,255,0.8);
+      padding: 15px;
+      border-radius: 10px;
+      font-size: 16px;
+      line-height: 1.6;
+      width: 280px;
+      z-index: 2; /* nằm trên nền nhưng không che chim */
+    }
+    #startBtn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 20px 40px;
+      font-size: 28px;
+      background: #0288d1;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      z-index: 3;
+    }
+    #fireworks, #bonusText {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 40px;
+      color: gold;
+      display: none;
+      text-align: center;
+      z-index: 3;
+    }
+    canvas {
+      display: block;
+      position: relative;
+      z-index: 1; /* canvas nằm dưới nhưng chim vẽ trên canvas */
+    }
+  </style>
+</head>
+<body>
+  <header>DEV by NGUYEN DUY KIET – Flappy Bird Game</header>
+  <div id="score">Điểm: 0</div>
+  <div id="instructions">
+    <h2>📖 Hướng dẫn chơi</h2>
+    <ul>
+      <li>🐦 Nhấn phím <b>Space</b> hoặc click chuột để chim bay lên.</li>
+      <li>🌳 Tránh va chạm vào các cột xanh lá.</li>
+      <li>⭐ Mỗi lần vượt qua một cột, bạn sẽ được cộng điểm.</li>
+      <li>🏆 Vượt qua 5 cột sẽ có pháo hoa, vượt qua 10 cột sẽ nhận thông báo đặc biệt!</li>
+    </ul>
+  </div>
+  <button id="startBtn">Bắt đầu</button>
+  <div id="fireworks">🎆🎇 Pháo hoa 🎆🎇</div>
+  <div id="bonusText">NGUYEN DUY KIET cho bạn 10đ</div>
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreDisplay = document.getElementById("score");
+    const startBtn = document.getElementById("startBtn");
+    const fireworks = document.getElementById("fireworks");
+    const bonusText = document.getElementById("bonusText");
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let birdX, birdY, gravity, lift, velocity, pipes, score, gameOver, gameStarted;
+
+    function resetGame() {
+      birdX = 100;
+      birdY = canvas.height / 2;
+      gravity = 1.5;
+      lift = -20;
+      velocity = 0;
+      pipes = [];
+      score = 0;
+      gameOver = false;
+      gameStarted = true;
+      fireworks.style.display = "none";
+      bonusText.style.display = "none";
+      pipes.push({x: canvas.width, width: 60, top: 100, bottom: 200, passed: false});
+    }
+
+    function drawBird() {
+      ctx.fillStyle = "yellow";
+      ctx.beginPath();
+      ctx.arc(birdX, birdY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "black";
+      ctx.beginPath();
+      ctx.arc(birdX + 8, birdY - 8, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPipes() {
+      ctx.fillStyle = "green";
+      pipes.forEach(pipe => {
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+        ctx.fillRect(pipe.x, canvas.height - pipe.bottom, pipe.width, pipe.bottom);
+      });
+    }
+
+    function updatePipes() {
+      pipes.forEach(pipe => {
+        pipe.x -= 3;
+        if (!pipe.passed && pipe.x + pipe.width < birdX) {
+          score++;
+          pipe.passed = true;
+          if (score === 5) {
+            fireworks.style.display = "block";
+            setTimeout(() => fireworks.style.display = "none", 2000);
+          }
+          if (score === 10) {
+            bonusText.style.display = "block";
+          }
+        }
+      });
+      if (pipes.length === 0 || pipes[pipes.length - 1].x < canvas.width - 400) {
+        let top = Math.random() * (canvas.height / 2);
+        let gap = 250;
+        pipes.push({
+          x: canvas.width,
+          width: 60,
+          top: top,
+          bottom: canvas.height - top - gap,
+          passed: false
+        });
+      }
+      pipes = pipes.filter(pipe => pipe.x + pipe.width > 0);
+    }
+
+    function checkCollision() {
+      pipes.forEach(pipe => {
+        if (birdX + 20 > pipe.x && birdX - 20 < pipe.x + pipe.width) {
+          if (birdY - 20 < pipe.top || birdY + 20 > canvas.height - pipe.bottom) {
+            gameOver = true;
+          }
+        }
+      });
+      if (birdY + 20 > canvas.height || birdY - 20 < 0) {
+        gameOver = true;
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBird();
+      drawPipes();
+      scoreDisplay.textContent = "Điểm: " + score;
+    }
+
+    function update() {
+      velocity += gravity;
+      birdY += velocity;
+      updatePipes();
+      checkCollision();
+    }
+
+    function loop() {
+      if (!gameOver && gameStarted) {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      } else if (gameOver) {
+        ctx.fillStyle = "red";
+        ctx.font = "50px Arial";
+        ctx.fillText("Game Over!", canvas.width / 2 - 150, canvas.height / 2);
+        gameStarted = false;
+        startBtn.style.display = "block";
+      }
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space") {
+        velocity = lift;
+      }
+    });
+    canvas.addEventListener("click", () => {
+      velocity = lift;
+    });
+
+    startBtn.addEventListener("click", () => {
+      resetGame();
+      startBtn.style.display = "none";
+      loop();
+    });
+
+    window.addEventListener("resize", () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>
